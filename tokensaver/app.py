@@ -210,7 +210,7 @@ app = Starlette(
 
 def main():
     import uvicorn
-    uvicorn.run(app, host=os.environ.get("TOKENSAVER_HOST", "0.0.0.0"), port=int(os.environ.get("PORT", 8787)))
+    uvicorn.run(app, host=os.environ.get("TOKENSAVER_HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8787)))
 
 
 if __name__ == "__main__":

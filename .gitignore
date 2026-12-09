@@ -3,3 +3,7 @@ __pycache__/
 *.db-*
 data/
 .pytest_cache/
+.env
+.env.*
+*.key
+*.pem

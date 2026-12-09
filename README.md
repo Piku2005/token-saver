@@ -40,7 +40,7 @@ Dashboard: <http://localhost:8787>
 |---|---|
 | `TOKENSAVER_UPSTREAM` | API to forward to (default `https://api.anthropic.com`) |
 | `TOKENSAVER_DB` | SQLite file for cached answers and stats |
-| `PORT` / `TOKENSAVER_HOST` | Where to listen (default `0.0.0.0:8787`; compose binds it to localhost only) |
+| `PORT` / `TOKENSAVER_HOST` | Where to listen (default `127.0.0.1:8787`: only your own computer can reach it) |
 | Header `x-tokensaver-no-cache: 1` | Force a fresh answer for one request (for example "regenerate") |
 
 Saved answers expire after 7 days. Only complete answers are kept (never errors, refusals or cut-off replies). Requests that already set their own `cache_control` are left exactly as they are. If the API ever rejects the added caching, the proxy resends the original request.
@@ -62,3 +62,10 @@ pip install pytest && python -m pytest -q
 ```
 
 The tests use a fake API, so they cost nothing.
+
+## Privacy
+
+- Your API key is never written to disk. It passes straight through to Anthropic; only a one-way hash is kept, so different keys never share saved answers.
+- Saved answers and stats live in a local file (`tokensaver.db`, or `data/` with Docker) that `.gitignore` keeps out of git.
+- It listens on `127.0.0.1` only, so other devices on your network can't open the dashboard or use the proxy.
+- Never put your key in a file inside this folder or paste it into a chat; set it with `export ANTHROPIC_API_KEY=...` in your terminal.
