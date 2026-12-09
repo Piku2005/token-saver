@@ -1,0 +1,8 @@
+services:
+  tokensaver:
+    build: .
+    restart: unless-stopped        # comes back after crashes and reboots: runs 24/7
+    ports:
+      - "127.0.0.1:8787:8787"      # only this machine can use it; your API key never leaves it
+    volumes:
+      - ./data:/data

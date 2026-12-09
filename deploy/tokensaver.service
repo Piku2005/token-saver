@@ -1,0 +1,16 @@
+# systemd unit for running without Docker. Copy to /etc/systemd/system/, then:
+#   sudo systemctl enable --now tokensaver
+[Unit]
+Description=Token Saver proxy for the Claude API
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/token-saver
+Environment=TOKENSAVER_DB=/opt/token-saver/data/tokensaver.db
+Environment=TOKENSAVER_HOST=127.0.0.1
+ExecStart=/usr/bin/python3 -m tokensaver
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
