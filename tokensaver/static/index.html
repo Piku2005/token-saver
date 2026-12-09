@@ -6,130 +6,221 @@
 <title>Token Saver</title>
 <style>
   :root {
-    --bg: #f6f4ef; --card: #ffffff; --ink: #1d1d1b; --muted: #8a877f; --line: #e8e4db;
-    --accent: #2f6b4f; --accent-soft: #e3efe8; --warn: #b5562d;
-    font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#151513; --card:#1e1e1b; --ink:#f1efe9; --muted:#8f8c84; --line:#2c2b27;
-            --accent:#7cc4a0; --accent-soft:#1f3329; }
+    --bg: #eceef1; --card: #ffffff; --ink: #16181d; --muted: #8b8f98; --line: #eef0f3; --soft: #f5f6f8;
+    --red: #e8342e; --red-soft: #fde9e8; --green: #1f9d55; --dark: #121318;
+    font-family: Inter, ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); }
-  main { max-width: 960px; margin: 0 auto; padding: 48px 24px 64px; }
-  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
-  .brand { font-weight: 600; letter-spacing: -0.01em; font-size: 18px; display: flex; gap: 10px; align-items: center; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
-  .status { font-size: 13px; color: var(--muted); }
-  .hero { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 32px; margin-bottom: 20px; }
-  .hero .label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-  .hero .big { font-size: 64px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; margin: 8px 0; }
-  .hero .sub { color: var(--muted); }
-  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 24px; }
-  .bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .6s ease; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
-  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
-  .tile .v { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .tile .k { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
-  .panel h2 { font-size: 14px; font-weight: 600; margin: 0 0 14px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  td { padding: 8px 0; border-top: 1px solid var(--line); }
-  td:last-child { text-align: right; }
-  .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--line); color: var(--muted); }
-  .pill.replay { background: var(--accent-soft); color: var(--accent); }
-  .toggle { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); gap: 12px; }
-  .toggle:first-of-type { border-top: 0; }
-  .toggle small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .switch { position: relative; width: 40px; height: 24px; flex: none; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
+  .shell { max-width: 1240px; margin: 24px auto; background: #f8f9fa; border-radius: 22px; padding: 18px 22px 26px;
+           box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 20px 50px -30px rgba(0,0,0,.25); }
+
+  /* top bar */
+  .top { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--red); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; }
+  .ws { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; font-weight: 600; font-size: 13px; }
+  nav { display: flex; gap: 4px; margin-left: 12px; }
+  nav a { padding: 7px 13px; border-radius: 99px; color: var(--muted); text-decoration: none; font-size: 13px; }
+  nav a.on { background: var(--dark); color: #fff; }
+  .spacer { flex: 1; }
+  .live { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 6px 12px; font-size: 12px; color: var(--muted); }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px #dff3e7; }
+  .live.off i { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+  .btn { background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+  h1 { font-size: 26px; letter-spacing: -0.02em; margin: 26px 0 2px; font-weight: 650; }
+  .lede { color: var(--muted); margin: 0 0 20px; font-size: 13px; }
+
+  /* cards */
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+  .card h3 { margin: 0; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .card h3 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 6px; }
+  .stat .v { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat .d { font-size: 11px; color: var(--muted); margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .stat .d b { color: var(--green); font-weight: 600; }
+  .stat .d b.down { color: var(--red); }
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
+  .spark span { width: 5px; border-radius: 2px; background: #d9dce2; }
+  .spark span:last-child { background: var(--ink); }
+
+  /* lists */
+  ul { list-style: none; padding: 0; margin: 12px 0 0; }
+  li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 700; }
+  .ic.replay { background: var(--red-soft); color: var(--red); }
+  .ic.cached-prompt { background: #e8f5ee; color: var(--green); }
+  .ic.forward { background: var(--soft); color: var(--muted); }
+  .li-main { flex: 1; min-width: 0; }
+  .li-main b { display: block; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .li-main small { color: var(--muted); font-size: 11px; }
+  .li-side { text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .li-side b { display: block; color: var(--ink); font-size: 12px; }
+
+  /* toggles */
+  .switch { position: relative; width: 36px; height: 21px; flex: none; }
   .switch input { opacity: 0; width: 0; height: 0; }
-  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; cursor: pointer; transition: .2s; }
-  .switch span:before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
-  .switch input:checked + span { background: var(--accent); }
-  .switch input:checked + span:before { transform: translateX(16px); }
-  code { background: var(--bg); padding: 10px 12px; border-radius: 10px; display: block; font-size: 12px; margin-top: 10px; overflow-x: auto; }
-  button { font: inherit; font-size: 13px; background: transparent; color: var(--warn); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; margin-top: 12px; }
-  .chart { display: flex; align-items: flex-end; gap: 6px; height: 80px; margin-bottom: 8px; }
-  .chart div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; }
-  .chart i { display: block; border-radius: 4px 4px 0 0; }
-  .chart .w { background: var(--line); }
-  .chart .c { background: var(--accent); position: absolute; bottom: 0; left: 0; right: 0; }
-  .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
-  @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, 1fr); } .row { grid-template-columns: 1fr; } .hero .big { font-size: 44px; } }
+  .switch span { position: absolute; inset: 0; background: #dfe2e7; border-radius: 99px; cursor: pointer; transition: .2s; }
+  .switch span:before { content: ""; position: absolute; width: 15px; height: 15px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--red); }
+  .switch input:checked + span:before { transform: translateX(15px); }
+
+  /* usage bar */
+  .usage { background: var(--soft); border-radius: 12px; padding: 12px; margin-top: 12px; }
+  .usage small { color: var(--muted); font-size: 11px; }
+  .usage .big { font-weight: 650; font-size: 15px; margin-top: 2px; }
+  .seg { display: flex; gap: 4px; margin-top: 14px; }
+  .seg div { height: 6px; border-radius: 99px; }
+  .legend { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+
+  /* dark hero */
+  .hero { background: radial-gradient(120% 140% at 100% 100%, #e8342e 0%, #7a1712 30%, #17181d 62%); color: #fff; border: 0; display: flex; flex-direction: column; }
+  .hero .k { color: rgba(255,255,255,.65); font-size: 12px; }
+  .hero .money { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; margin: 10px 0 2px; }
+  .hero .sub { color: rgba(255,255,255,.7); font-size: 13px; }
+  .tag { display: inline-flex; gap: 6px; background: rgba(255,255,255,.12); border-radius: 99px; padding: 5px 10px; font-size: 11px; margin-right: 6px; }
+  .connect { margin-top: auto; background: rgba(255,255,255,.95); color: var(--ink); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .connect code { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .copy { background: var(--red); color: #fff; border: 0; border-radius: 8px; width: 28px; height: 28px; cursor: pointer; flex: none; font-size: 13px; }
+
+  /* trend chart */
+  .chart { display: flex; align-items: flex-end; gap: 4px; height: 170px; margin-top: 14px; padding-left: 42px; position: relative; overflow: hidden; }
+  .chart .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .chart .bar { width: 100%; max-width: 16px; flex: none; max-height: calc(100% - 18px); background: #eceef1; border-radius: 5px; position: relative; overflow: hidden; }
+  .chart .bar i { position: absolute; left: 0; right: 0; bottom: 0; background: #c9cdd4; border-radius: 5px; }
+  .chart .col.now .bar i { background: var(--red); }
+  .chart .lab { font-size: 9px; flex: none; height: 12px; color: var(--muted); }
+  .chart .axis { position: absolute; left: 0; top: 0; bottom: 18px; display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 12px; padding: 20px 0; text-align: center; width: 100%; }
+  .ghost { background: transparent; border: 1px solid var(--line); color: var(--red); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 12px; cursor: pointer; margin-top: 12px; width: 100%; }
+
+  @media (max-width: 980px) { .grid4 { grid-template-columns: repeat(2, 1fr); } .grid3 { grid-template-columns: 1fr; } nav { display: none; } }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <div class="brand"><span class="dot"></span> Token Saver</div>
-    <div class="status" id="status">connecting…</div>
-  </header>
+<div class="shell">
+  <div class="top">
+    <div class="logo">T</div>
+    <div class="ws">Token Saver</div>
+    <nav><a class="on" href="#">Overview</a><a href="#requests">Requests</a><a href="#savers">Savers</a><a href="#trend">Analytics</a></nav>
+    <div class="spacer"></div>
+    <div class="live" id="live"><i></i><span id="status">Connecting…</span></div>
+    <button class="btn" id="copyTop">Copy setup</button>
+  </div>
 
-  <section class="hero">
-    <div class="label">Saved so far</div>
-    <div class="big" id="saved">$0.00</div>
-    <div class="sub" id="savedSub">Waiting for the first request.</div>
-    <div class="bar"><div id="savedBar" style="width:0%"></div></div>
+  <h1 id="greet">Good morning,</h1>
+  <p class="lede">Here's what Token Saver kept off your Claude bill.</p>
+
+  <section class="grid4">
+    <div class="card stat"><div class="k">Requests</div><div class="row"><div class="v" id="requests">0</div><div class="spark" id="sp-requests"></div></div><div class="d" id="d-requests">—</div></div>
+    <div class="card stat"><div class="k">Answered from memory</div><div class="row"><div class="v" id="replays">0</div><div class="spark" id="sp-replays"></div></div><div class="d" id="d-replays">—</div></div>
+    <div class="card stat"><div class="k">Tokens at full price</div><div class="row"><div class="v" id="full">0</div><div class="spark" id="sp-full"></div></div><div class="d" id="d-full">—</div></div>
+    <div class="card stat"><div class="k">Tokens at cache price</div><div class="row"><div class="v" id="cache">0</div><div class="spark" id="sp-cache"></div></div><div class="d" id="d-cache">—</div></div>
   </section>
 
-  <section class="grid">
-    <div class="tile"><div class="v" id="requests">0</div><div class="k">Requests</div></div>
-    <div class="tile"><div class="v" id="replays">0</div><div class="k">Answered from memory</div></div>
-    <div class="tile"><div class="v" id="tokFull">0</div><div class="k">Tokens at full price</div></div>
-    <div class="tile"><div class="v" id="tokCache">0</div><div class="k">Tokens at cache price</div></div>
-  </section>
-
-  <section class="row">
-    <div class="panel">
-      <h2>Last 14 days</h2>
-      <div class="chart" id="chart"></div>
-      <h2 style="margin-top:18px">Recent requests</h2>
-      <table id="recent"></table>
+  <section class="grid3">
+    <div class="card" id="requests-card"><h3>Recent requests <small id="reqCount"></small></h3><ul id="recent"></ul></div>
+    <div class="card" id="savers">
+      <h3>Savers <small>always on</small></h3>
+      <ul>
+        <li><div class="ic replay">↺</div><div class="li-main"><b>Answer repeats from memory</b><small>Identical request → 0 tokens</small></div>
+          <label class="switch"><input type="checkbox" id="response_cache"><span></span></label></li>
+        <li><div class="ic cached-prompt">◎</div><div class="li-main"><b>Prompt caching</b><small>Repeated context billed at ~5%</small></div>
+          <label class="switch"><input type="checkbox" id="prompt_caching"><span></span></label></li>
+      </ul>
+      <button class="ghost" id="clear">Forget saved answers</button>
     </div>
-    <div class="panel">
-      <h2>Savers</h2>
-      <label class="toggle"><div>Answer repeats from memory<small>Identical request → 0 tokens</small></div>
-        <span class="switch"><input type="checkbox" id="response_cache"><span></span></span></label>
-      <label class="toggle"><div>Prompt caching<small>Repeated context billed at ~5%</small></div>
-        <span class="switch"><input type="checkbox" id="prompt_caching"><span></span></span></label>
-      <button id="clear">Forget saved answers</button>
-      <h2 style="margin-top:24px">Connect</h2>
-      <div class="sub" style="font-size:13px;color:var(--muted)">Point any Claude app or SDK here:</div>
-      <code id="connect"></code>
+    <div class="card">
+      <h3>Spend overview <small id="pct"></small></h3>
+      <div class="usage"><small>Paid vs. without Token Saver</small><div class="big" id="paid">$0.00 of $0.00</div></div>
+      <div class="seg" id="seg"><div style="flex:1;background:#eceef1"></div></div>
+      <div class="legend"><span><i style="background:var(--ink)"></i>Paid</span><span><i style="background:var(--red)"></i>Saved</span><span id="mem">0 answers stored</span></div>
     </div>
   </section>
-</main>
+
+  <section class="grid3">
+    <div class="card hero">
+      <div><span class="tag">● Running 24/7</span><span class="tag" id="pctTag">0% saved</span></div>
+      <div class="k" style="margin-top:18px">Saved so far</div>
+      <div class="money" id="saved">$0.00</div>
+      <div class="sub" id="savedSub">Waiting for the first request.</div>
+      <div style="height:18px"></div>
+      <div class="connect"><code id="connect"></code><button class="copy" id="copy" title="Copy">⧉</button></div>
+    </div>
+    <div class="card" id="trend"><h3>Savings trend <small>last 14 days</small></h3><div class="chart" id="chart"></div></div>
+    <div class="card"><h3>Savings by type</h3><ul id="types"></ul></div>
+  </section>
+</div>
 <script>
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => n >= 1e9 ? (n/1e9).toFixed(1)+"B" : n >= 1e6 ? (n/1e6).toFixed(1)+"M" : n >= 1e3 ? (n/1e3).toFixed(1)+"K" : String(n);
-const usd = (n) => "$" + (n < 1 ? n.toFixed(4) : n.toFixed(2));
-$("connect").textContent = "export ANTHROPIC_BASE_URL=" + location.origin;
+const fmt = (n) => n >= 1e9 ? (n/1e9).toFixed(1)+"B" : n >= 1e6 ? (n/1e6).toFixed(1)+"M" : n >= 1e3 ? (n/1e3).toFixed(1)+"K" : String(Math.round(n));
+const usd = (n) => "$" + (n < 1 ? n.toFixed(4) : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const ago = (ts) => { const s = Date.now()/1000 - ts; return s < 60 ? "now" : s < 3600 ? Math.floor(s/60)+"m ago" : s < 86400 ? Math.floor(s/3600)+"h ago" : Math.floor(s/86400)+"d ago"; };
+const LABEL = { "replay": ["↺", "Answered from memory"], "cached-prompt": ["◎", "Sent with prompt caching"], "forward": ["→", "Forwarded as-is"] };
+const setup = "export ANTHROPIC_BASE_URL=" + location.origin;
+const h = new Date().getHours();
+$("greet").textContent = (h < 12 ? "Good morning," : h < 18 ? "Good afternoon," : "Good evening,");
+$("connect").textContent = setup;
+const copy = () => navigator.clipboard && navigator.clipboard.writeText(setup);
+$("copy").onclick = copy; $("copyTop").onclick = copy;
+
+function spark(id, vals) {
+  const v = vals.slice(-7); while (v.length < 7) v.unshift(0);
+  const m = Math.max(1, ...v);
+  $(id).innerHTML = v.map(x => `<span style="height:${Math.max(3, 28*x/m)}px"></span>`).join("");
+}
+function delta(id, vals, word) {
+  const today = vals.at(-1) || 0, prev = vals.at(-2) || 0;
+  $(id).innerHTML = prev ? `<b class="${today < prev ? "down" : ""}">${today >= prev ? "+" : ""}${Math.round(100*(today-prev)/prev)}%</b> vs yesterday` : `<b>${fmt(today)}</b> ${word} today`;
+}
 
 async function load() {
   try {
-    const r = await fetch("/api/stats"); const { stats: s, settings } = await r.json();
-    $("status").textContent = "running · " + s.cached_answers + " answers remembered";
+    const { stats: s, settings } = await (await fetch("/api/stats")).json();
+    $("live").classList.remove("off"); $("status").textContent = "Live · proxy running";
+    const D = s.days, col = (k) => D.map(d => d[k] || 0);
+    $("requests").textContent = fmt(s.requests); spark("sp-requests", col("requests")); delta("d-requests", col("requests"), "requests");
+    $("replays").textContent = fmt(s.replays); spark("sp-replays", col("replays")); delta("d-replays", col("replays"), "free answers");
+    $("full").textContent = fmt(s.tokens_full_price); spark("sp-full", col("full")); delta("d-full", col("full"), "tokens");
+    $("cache").textContent = fmt(s.tokens_cache_read); spark("sp-cache", col("cache")); delta("d-cache", col("cache"), "tokens");
+
     $("saved").textContent = usd(s.saved);
-    $("savedSub").textContent = s.requests
-      ? `${s.saved_pct}% less than ${usd(s.cost_without)} — you paid ${usd(s.cost)}`
-      : "Waiting for the first request.";
-    $("savedBar").style.width = s.saved_pct + "%";
-    $("requests").textContent = fmt(s.requests);
-    $("replays").textContent = fmt(s.replays);
-    $("tokFull").textContent = fmt(s.tokens_full_price);
-    $("tokCache").textContent = fmt(s.tokens_cache_read);
+    $("savedSub").textContent = s.requests ? `You paid ${usd(s.cost)} instead of ${usd(s.cost_without)}.` : "Waiting for the first request.";
+    $("pctTag").textContent = s.saved_pct + "% saved";
+    $("pct").textContent = s.saved_pct + "% saved";
+    $("paid").textContent = `${usd(s.cost)} of ${usd(s.cost_without)}`;
+    $("mem").textContent = s.cached_answers + " answers stored";
+    const paidPct = s.cost_without ? 100 * s.cost / s.cost_without : 0;
+    $("seg").innerHTML = s.cost_without
+      ? `<div style="flex:${Math.max(paidPct, 1.5)};background:var(--ink)"></div><div style="flex:${100 - paidPct};background:var(--red)"></div>`
+      : `<div style="flex:1;background:#eceef1"></div>`;
     for (const k of ["response_cache", "prompt_caching"]) $(k).checked = settings[k];
 
-    const max = Math.max(0.0001, ...s.days.map(d => d.without));
-    $("chart").innerHTML = s.days.length ? s.days.map(d =>
-      `<div title="${d.day}: ${usd(d.cost)} of ${usd(d.without)}"><i class="w" style="height:${100*d.without/max}%"></i><i class="c" style="height:${100*d.cost/max}%"></i></div>`
-    ).join("") : '<div class="empty">No traffic yet.</div>';
+    $("reqCount").textContent = s.recent.length ? "latest " + s.recent.length : "";
+    $("recent").innerHTML = s.recent.length ? s.recent.slice(0, 6).map(x => {
+      const [icon, label] = LABEL[x.kind] || ["·", x.kind];
+      return `<li><div class="ic ${x.kind}">${icon}</div><div class="li-main"><b>${label}</b><small>${x.model} · ${fmt(x.tokens)} tokens</small></div>
+              <div class="li-side"><b>${usd(x.cost)}</b>${ago(x.ts)}</div></li>`;
+    }).join("") : '<li class="empty">No requests yet. Point an app at the proxy to start.</li>';
 
-    $("recent").innerHTML = s.recent.length ? s.recent.map(x =>
-      `<tr><td>${new Date(x.ts*1000).toLocaleTimeString()}</td><td><span class="pill ${x.kind}">${x.kind}</span></td><td>${fmt(x.tokens)} tok</td><td>${usd(x.cost)}</td></tr>`
-    ).join("") : '<tr><td class="empty">Nothing yet.</td></tr>';
-  } catch (e) { $("status").textContent = "offline"; }
+    const max = Math.max(0.0001, ...D.map(d => d.without));
+    const axis = `<div class="axis"><span>${usd(max)}</span><span>${usd(max/2)}</span><span>$0</span></div>`;
+    $("chart").innerHTML = D.length ? axis + D.map((d, i) => {
+      const day = new Date(d.day + "T00:00:00").toLocaleDateString(undefined, { weekday: "narrow" });
+      return `<div class="col ${i === D.length - 1 ? "now" : ""}" title="${d.day}: saved ${usd(d.without - d.cost)}">
+        <div class="bar" style="height:${Math.max(4, 100 * d.without / max)}%"><i style="height:${100 * (d.without - d.cost) / Math.max(d.without, 1e-9)}%"></i></div>
+        <span class="lab">${day}</span></div>`;
+    }).join("") : '<div class="empty">No traffic yet.</div>';
+
+    const by = {}; for (const x of s.recent) { by[x.kind] = by[x.kind] || { n: 0, saved: 0 }; by[x.kind].n++; by[x.kind].saved += x.without - x.cost; }
+    const kinds = Object.keys(LABEL).filter(k => by[k]);
+    $("types").innerHTML = kinds.length ? kinds.map(k => `<li><div class="ic ${k}">${LABEL[k][0]}</div><div class="li-main"><b>${LABEL[k][1]}</b><small>${by[k].n} recent requests</small></div><div class="li-side"><b>${usd(by[k].saved)}</b>saved</div></li>`).join("")
+      : '<li class="empty">Nothing yet.</li>';
+  } catch (e) { $("live").classList.add("off"); $("status").textContent = "Offline"; }
 }
 for (const k of ["response_cache", "prompt_caching"]) {
   $(k).addEventListener("change", (e) => fetch("/api/settings", { method: "POST", body: JSON.stringify({ [k]: e.target.checked }) }));

@@ -100,7 +100,9 @@ class Store:
                 " COALESCE(SUM(cost),0), COALESCE(SUM(uncached_cost),0) FROM requests"
             ).fetchone()
             days = self.db.execute(
-                "SELECT date(ts,'unixepoch') d, SUM(cost), SUM(uncached_cost) FROM requests"
+                "SELECT date(ts,'unixepoch') d, SUM(cost), SUM(uncached_cost), COUNT(*), SUM(kind='replay'),"
+                " SUM(CASE WHEN kind='replay' THEN 0 ELSE input_tokens+output_tokens+cache_write END),"
+                " SUM(CASE WHEN kind='replay' THEN 0 ELSE cache_read END) FROM requests"
                 " WHERE ts > ? GROUP BY d ORDER BY d", (time.time() - 14 * 86400,)
             ).fetchall()
             recent = self.db.execute(
@@ -116,7 +118,8 @@ class Store:
             "cost": round(cost, 4), "cost_without": round(uncached, 4),
             "saved": round(uncached - cost, 4),
             "saved_pct": round(100 * (uncached - cost) / uncached, 1) if uncached else 0,
-            "days": [{"day": d, "cost": c, "without": w} for d, c, w in days],
+            "days": [{"day": d[0], "cost": d[1], "without": d[2], "requests": d[3], "replays": d[4],
+                      "full": d[5], "cache": d[6]} for d in days],
             "recent": [{"ts": r[0], "model": r[1], "kind": r[2], "tokens": r[3], "cost": r[4],
                         "without": r[5], "ms": r[6]} for r in recent],
         }
