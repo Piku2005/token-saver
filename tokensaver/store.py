@@ -1,5 +1,7 @@
 """SQLite storage for the response cache, request log and settings."""
 
+from __future__ import annotations
+
 import json
 import sqlite3
 import threading

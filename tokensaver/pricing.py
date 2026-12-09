@@ -1,5 +1,7 @@
 """Per-million-token prices (USD). Cache write is billed at 1.25x input (5-minute TTL)."""
 
+from __future__ import annotations
+
 PRICES = {
     # model prefix: (input, output, cache_read)
     "claude-fable-5-2": (8.00, 40.00, 0.20),

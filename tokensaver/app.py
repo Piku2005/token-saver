@@ -6,6 +6,8 @@ Point any client at it with ANTHROPIC_BASE_URL=http://localhost:8787 and it will
 Everything else is forwarded unchanged.
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import json

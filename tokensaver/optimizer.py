@@ -1,6 +1,8 @@
 """Lossless request rewrites. Nothing here changes what the model sees or how it thinks:
 it only marks the parts of the prompt that can be billed at the cache-read price."""
 
+from __future__ import annotations
+
 import copy
 import hashlib
 import json
