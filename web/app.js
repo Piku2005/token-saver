@@ -221,6 +221,7 @@
     c.on('close', function () { if (call === c) lost('call closed'); });
     c.on('error', function (e) { if (call === c) lost('call error ' + (e && e.type)); });
     var pc = c.peerConnection;
+    if (pc) watchdog(c, pc);
     if (pc) {
       var watch = function () {
         var st = pc.iceConnectionState;
@@ -245,6 +246,26 @@
       };
       pc.addEventListener('iceconnectionstatechange', watch);
     }
+  }
+
+  /* audio watchdog: if no audio packets arrive for a while, the link is dead */
+  function watchdog(c, pc) {
+    var lastBytes = 0, lastAt = Date.now(), born = Date.now();
+    var iv = setInterval(function () {
+      if (call !== c || !running) { clearInterval(iv); return; }
+      pc.getStats().then(function (r) {
+        var bytes = 0;
+        r.forEach(function (st) { if (st.type === 'inbound-rtp' && (st.kind === 'audio' || st.mediaType === 'audio')) bytes += st.bytesReceived || 0; });
+        var now = Date.now();
+        if (bytes > lastBytes) {
+          lastBytes = bytes; lastAt = now;
+          if (!connected && $('remote').srcObject) setConnected(true);
+        }
+        if (call !== c) return;
+        if (connected && now - lastAt > 9000) { clearInterval(iv); lost('no audio from friend'); }
+        else if (!connected && lastBytes === 0 && now - born > 25000) { clearInterval(iv); lost('could not link audio'); }
+      }).catch(function () {});
+    }, 2000);
   }
 
   function lost(why) {
