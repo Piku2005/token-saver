@@ -16,6 +16,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var isAndroidApp = typeof window.AndroidBridge !== 'undefined';
+  var downSince = Date.now();
 
   var code = '', localStream = null, peer = null, role = 0, call = null;
   var running = false, connected = false, ptt = false, muted = false, speaker = false;
@@ -318,6 +319,7 @@
       clearTimeout(callTimer); failCount = 0;
       if (isAndroidApp) try { AndroidBridge.linkState(true); } catch (e) {}
     } else {
+      downSince = Date.now();
       beep([700, 400]);
       if (isAndroidApp) try { AndroidBridge.linkState(false); } catch (e) {}
     }
@@ -492,6 +494,101 @@
     $('offJoin').addEventListener('click', function () { start('join'); });
   } else {
     $('offlineBox').classList.add('hidden'); $('offlineWeb').classList.remove('hidden');
+  }
+
+  /* ---------- friend tracker + phone call fallback ---------- */
+  function partnerNum() { return ($('partnerNum').value || '').replace(/[^+0-9]/g, ''); }
+  function savePartner() { try { localStorage.setItem('bkic-partner', $('partnerNum').value); } catch (e) {} }
+  function trkMsg(t) { $('trkMsg').textContent = t || ''; }
+  try { $('partnerNum').value = localStorage.getItem('bkic-partner') || ''; } catch (e) {}
+  $('partnerNum').addEventListener('change', savePartner);
+  $('trkOpen').addEventListener('click', function () { $('trk').classList.remove('hidden'); trkPoll(); });
+  $('trkClose').addEventListener('click', function () { $('trk').classList.add('hidden'); });
+  function callFriend(direct) {
+    var n = partnerNum(); savePartner();
+    if (n.length < 5) { $('trk').classList.remove('hidden'); trkMsg('Type your friend\'s phone number first.'); return; }
+    if (isAndroidApp) {
+      var r = AndroidBridge.callPartner(n, !!direct);
+      if (r === 'perm') trkMsg('Allow phone calls for Bike Intercom, then it can call by itself.');
+      else if (/^err:/.test(r)) trkMsg(r.slice(4));
+    } else location.href = 'tel:' + n;
+  }
+  $('callNow').addEventListener('click', function () { callFriend(false); });
+  $('callBtn').addEventListener('click', function () { callFriend(false); });
+  if (!isAndroidApp) { $('trkAndroid').classList.add('hidden'); $('trkWeb').classList.remove('hidden'); }
+
+  // auto call: only on the phone where it is ticked, at most 3 times in 15 minutes
+  var autoCalls = [];
+  try { $('autoCall').checked = localStorage.getItem('bkic-autocall') === '1'; } catch (e) {}
+  $('autoCall').addEventListener('change', function () {
+    try { localStorage.setItem('bkic-autocall', $('autoCall').checked ? '1' : '0'); } catch (e) {}
+    if ($('autoCall').checked && isAndroidApp && !AndroidBridge.canCall()) AndroidBridge.askCallPermission();
+  });
+  setInterval(function () {
+    if (!isAndroidApp || !running || connected || !$('autoCall').checked) return;
+    if (partnerNum().length < 5 || Date.now() - downSince < 20000) return;
+    var now = Date.now();
+    autoCalls = autoCalls.filter(function (t) { return now - t < 15 * 60000; });
+    if (autoCalls.length >= 3 || (autoCalls.length && now - autoCalls[autoCalls.length - 1] < 3 * 60000)) return;
+    autoCalls.push(now);
+    log('intercom down, calling friend by phone');
+    callFriend(true);
+  }, 2000);
+
+  // tracker
+  var lastSpokenGot = 0, lastSpokenAt = 0;
+  try { $('trkMin').value = localStorage.getItem('bkic-trkmin') || '5'; } catch (e) {}
+  function trkPoll() {
+    if (!isAndroidApp) return;
+    var st; try { st = JSON.parse(AndroidBridge.trackState()); } catch (e) { return; }
+    $('trkStart').textContent = st.running ? 'STOP TRACKING' : 'START TRACKING';
+    $('trkStart').style.background = st.running ? '#7f1d1d' : '#0f766e';
+    $('trkVoice').textContent = 'Voice: ' + (st.voice ? 'on' : 'off');
+    var e = BKTrack.estimate(st);
+    if (e) {
+      $('gapBig').textContent = BKTrack.sayGap(e) + (e.ageSec > 60 ? ' (estimate)' : '');
+      var mins = Math.round(e.ageSec / 60);
+      var bits = ['Last message ' + (mins < 1 ? 'just now' : mins + ' min ago'), 'their speed ' + Math.round(e.friendSpeed) + ' km/h'];
+      if (e.straightKm != null) bits.push('straight line ' + e.straightKm.toFixed(1) + ' km');
+      if (e.minutesBehind) bits.push('you reach their spot in about ' + Math.round(e.minutesBehind) + ' min');
+      if (e.stale) bits.unshift('OLD, no message for over 20 min');
+      $('gapSub').textContent = bits.join(' · ');
+      var now = Date.now();
+      if (st.running && st.voice && (st.p.got !== lastSpokenGot || now - lastSpokenAt > 3 * 60000)) {
+        lastSpokenGot = st.p.got; lastSpokenAt = now;
+        AndroidBridge.speak(BKTrack.sayGap(e));
+      }
+    } else {
+      $('gapBig').textContent = 'No message from your friend yet';
+      $('gapSub').textContent = '';
+    }
+    var my = 'Your trip ' + Number(st.odoKm).toFixed(1) + ' km' + (st.me ? ' · GPS ok (' + Math.round(st.me.acc) + ' m)' : ' · waiting for GPS') + ' · sent ' + st.sent;
+    trkMsg(st.err ? st.err + ' · ' + my : my);
+  }
+  setInterval(trkPoll, 2000);
+  if (isAndroidApp) {
+    $('trkStart').addEventListener('click', function () {
+      var st = JSON.parse(AndroidBridge.trackState());
+      if (st.running) { AndroidBridge.trackStop(); trkPoll(); return; }
+      savePartner();
+      try { localStorage.setItem('bkic-trkmin', $('trkMin').value); } catch (e) {}
+      var r = AndroidBridge.trackStart(partnerNum(), parseInt($('trkMin').value, 10) || 5);
+      if (r === 'perm') trkMsg('Allow SMS and location for Bike Intercom, then tap Start again.');
+      else if (/^err:/.test(r)) trkMsg(r.slice(4));
+      trkPoll();
+    });
+    $('trkAsk').addEventListener('click', function () {
+      savePartner();
+      var r = AndroidBridge.trackAsk();
+      trkMsg(r === 'ok' ? 'Asked your friend\'s phone to send its position.' : r === 'perm' ? 'Allow SMS, then tap again.' : r.slice(4));
+    });
+    $('trkVoice').addEventListener('click', function () {
+      var st = JSON.parse(AndroidBridge.trackState());
+      AndroidBridge.trackVoice(!st.voice); trkPoll();
+    });
+    $('trkReset').addEventListener('click', function () {
+      if (confirm('Reset trip distance to 0? Do this on both phones at the same spot.')) { AndroidBridge.trackReset(); trkPoll(); }
+    });
   }
 
   /* ---------- SOS ---------- */

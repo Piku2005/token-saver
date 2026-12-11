@@ -42,6 +42,7 @@
   .bar i { display:block; height:100%; width:0; background:var(--ok); transition:width .08s; }
   .hidden { display:none !important; }
   .note { font-size:13px; color:var(--muted); line-height:1.4; }
+  select.small { background:#111827; color:#fff; border:2px solid #334155; border-radius:12px; }
   .h2 { font-size:18px; margin:18px 0 6px; }
   input.small { font-size:18px; letter-spacing:1px; text-transform:none; margin-top:10px; padding:12px; }
   .sosbtn { background:#dc2626; font-size:18px; padding:10px 18px; border-radius:14px; }
@@ -50,7 +51,7 @@
 </style>
 </head>
 <body>
-  <div class="row"><h1 class="grow">🏍️ Bike Intercom</h1><span class="sub" id="who"></span><button id="sosOpen" class="sosbtn">SOS</button></div>
+  <div class="row"><h1 class="grow">🏍️ Bike Intercom</h1><span class="sub" id="who"></span><button id="trkOpen" class="sosbtn" style="background:#0f766e">TRACK</button><button id="callBtn" class="sosbtn" style="background:#15803d">📞</button><button id="sosOpen" class="sosbtn">SOS</button></div>
 
   <div id="status" class="status s-bad"><span class="dot"></span><div><div id="statusText">Not connected</div><div class="sub" id="statusSub">Enter the same code on both phones</div></div></div>
 
@@ -89,6 +90,36 @@
 
   <div id="log"></div>
 
+  <div id="trk" class="sos hidden" style="background:#04130f">
+    <h2 class="h2">📍 Friend tracker and phone call (no internet)</h2>
+    <div class="status wait" style="text-align:center">
+      <div id="gapBig" style="font-size:30px;font-weight:800">No message yet</div>
+      <div id="gapSub" class="sub"></div>
+    </div>
+    <label for="partnerNum">Friend's phone number (saved on this phone)</label>
+    <input id="partnerNum" class="small" inputmode="tel" placeholder="+919876543210">
+    <div id="trkAndroid">
+      <div class="row">
+        <label for="trkMin" style="flex:1">Send my position every</label>
+        <select id="trkMin" class="small" style="flex:1"><option>2</option><option selected>5</option><option>10</option><option>15</option><option>30</option></select>
+        <span class="sub">min</span>
+      </div>
+      <button id="trkStart" class="big" style="background:#0f766e">START TRACKING</button>
+      <div class="row">
+        <button id="trkAsk" class="sec">Ask friend now</button>
+        <button id="trkVoice" class="sec">Voice: on</button>
+      </div>
+      <button id="trkReset" class="sec">Reset trip distance (both phones, same spot)</button>
+      <p class="note">Uses GPS plus a short coded text message over the mobile network. No internet needed. Each message is one normal SMS, so 5 minutes is about 12 an hour; many plans stop at 100 a day.</p>
+      <h2 class="h2">📞 Talk without internet: a normal call</h2>
+      <button id="callNow" class="big" style="background:#15803d">CALL FRIEND</button>
+      <label class="row" style="gap:10px;font-size:16px"><input type="checkbox" id="autoCall" style="width:28px;height:28px"> Call my friend by itself if the intercom is down for 20 seconds (turn on for one phone only)</label>
+    </div>
+    <p id="trkWeb" class="note hidden">The tracker works only in the Android app. On iPhone, the call button opens your dialer.</p>
+    <p id="trkMsg" class="note"></p>
+    <button id="trkClose" class="sec">Close</button>
+  </div>
+
   <div id="sos" class="sos hidden">
     <h2 class="h2">🚨 SOS</h2>
     <label for="sosNums">Emergency numbers (comma separated, saved on this phone)</label>
@@ -101,6 +132,7 @@
 
   <audio id="remote" autoplay playsinline></audio>
   <script src="peerjs.min.js"></script>
+  <script src="track.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

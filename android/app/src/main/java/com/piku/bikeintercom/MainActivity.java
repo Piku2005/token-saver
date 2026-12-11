@@ -100,6 +100,15 @@ public class MainActivity extends Activity {
         web.loadUrl(START_URL);
     }
 
+    /** Returns true (and asks) if any of these permissions are missing. */
+    private boolean needPerms(String... perms) {
+        List<String> missing = new ArrayList<>();
+        for (String p : perms) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
+        if (missing.isEmpty()) return false;
+        runOnUiThread(() -> requestPermissions(missing.toArray(new String[0]), REQ_PERMS));
+        return true;
+    }
+
     private void askPermissions() {
         List<String> need = new ArrayList<>();
         need.add(Manifest.permission.RECORD_AUDIO);
@@ -213,6 +222,75 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void offlineStop() { link.stop(); }
+
+        // ---- friend tracker over SMS (no internet) ----
+        @JavascriptInterface
+        public String trackStart(String num, int minutes) {
+            if (needPerms(Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS,
+                    Manifest.permission.ACCESS_FINE_LOCATION)) return "perm";
+            final String[] r = {""};
+            final Object lock = new Object();
+            runOnUiThread(() -> { synchronized (lock) { r[0] = Tracker.get(MainActivity.this).start(num, minutes); lock.notifyAll(); } });
+            synchronized (lock) { try { if (r[0].isEmpty()) lock.wait(3000); } catch (InterruptedException ignored) {} }
+            return r[0].isEmpty() ? "ok" : r[0];
+        }
+
+        @JavascriptInterface
+        public void trackStop() { runOnUiThread(() -> Tracker.get(MainActivity.this).stop()); }
+
+        @JavascriptInterface
+        public String trackState() { return Tracker.get(MainActivity.this).stateJson(); }
+
+        @JavascriptInterface
+        public String trackAsk() {
+            if (needPerms(Manifest.permission.SEND_SMS)) return "perm";
+            return Tracker.get(MainActivity.this).ask();
+        }
+
+        @JavascriptInterface
+        public String trackSendNow() {
+            if (needPerms(Manifest.permission.SEND_SMS)) return "perm";
+            return Tracker.get(MainActivity.this).sendNow();
+        }
+
+        @JavascriptInterface
+        public void trackReset() { Tracker.get(MainActivity.this).resetTrip(); }
+
+        @JavascriptInterface
+        public void trackVoice(boolean on) { Tracker.get(MainActivity.this).setVoice(on); }
+
+        @JavascriptInterface
+        public void speak(String text) { runOnUiThread(() -> Tracker.get(MainActivity.this).speak(text)); }
+
+        // ---- normal phone call to the friend (needs only a cell tower) ----
+        @JavascriptInterface
+        public String callPartner(String num, boolean direct) {
+            String n = Tracker.clean(num);
+            if (n.length() < 5) return "err:Type your friend's phone number";
+            boolean can = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+            if (direct && !can) {
+                requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, REQ_PERMS);
+                return "perm";
+            }
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(can ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + n));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) { }
+            });
+            return can ? "calling" : "dialer";
+        }
+
+        @JavascriptInterface
+        public boolean canCall() {
+            return checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void askCallPermission() {
+            runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, REQ_PERMS));
+        }
 
         @JavascriptInterface
         public void started() {
