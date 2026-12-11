@@ -262,7 +262,7 @@
           if (!connected && $('remote').srcObject) setConnected(true);
         }
         if (call !== c) return;
-        if (connected && now - lastAt > 9000) { clearInterval(iv); lost('no audio from friend'); }
+        if (connected && now - lastAt > 12000) { clearInterval(iv); lost('no audio from friend'); }
         else if (!connected && lastBytes === 0 && now - born > 25000) { clearInterval(iv); lost('could not link audio'); }
       }).catch(function () {});
     }, 2000);
