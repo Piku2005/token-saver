@@ -324,10 +324,14 @@
   }
 
   /* ---------- start / stop ---------- */
-  function start() {
-    code = ($('code').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length < 3) { setStatus('bad', 'Code too short', 'Use at least 3 letters or numbers'); return; }
-    try { localStorage.setItem('bkic-code', code); } catch (e) {}
+  var mode = 'online';
+  function start(m) {
+    mode = (typeof m === 'string') ? m : 'online';
+    if (mode === 'online') {
+      code = ($('code').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length < 3) { setStatus('bad', 'Code too short', 'Use at least 3 letters or numbers'); return; }
+      try { localStorage.setItem('bkic-code', code); } catch (e) {}
+    }
     getAC(); beep([880]);
     var r = $('remote'); r.play().catch(function () {});
     setStatus('wait', 'Starting mic…', '');
@@ -357,8 +361,109 @@
     meter(s, 'mMe');
     keepAwake();
     if (isAndroidApp) try { AndroidBridge.started(); } catch (e) {}
+    if (mode === 'host') return offlineHost();
+    if (mode === 'join') return offlineJoin();
     becomeHost();
     scheduleLoop();
+  }
+
+  /* ---------- no-internet mode over a phone hotspot (Android app only) ---------- */
+  var off = { pc: null, timer: null, id: '' };
+  function waitIce(pc) {
+    return new Promise(function (res) {
+      if (pc.iceGatheringState === 'complete') return res();
+      var t = setTimeout(res, 3000);
+      pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+  }
+  function offNewPc() {
+    if (off.pc) { try { off.pc.close(); } catch (e) {} }
+    var pc = new RTCPeerConnection({ iceServers: [] });
+    localStream.getTracks().forEach(function (t) { pc.addTrack(t, localStream); });
+    pc.ontrack = function (ev) {
+      if (off.pc !== pc) return;
+      var st = ev.streams[0] || new MediaStream([ev.track]);
+      var r = $('remote'); r.srcObject = st; r.play().catch(function () {});
+      meter(st, 'mThem');
+    };
+    off.pc = pc;
+    pcWatch(pc, function () { return off.pc === pc && running; }, function (why) {
+      log(why);
+      if (connected) setConnected(false);
+      if (mode === 'join') { setStatus('wait', 'Reconnecting on hotspot…', why); setTimeout(offlineJoin, 1000); }
+      else setStatus('wait', 'Waiting for your friend…', 'On your hotspot');
+    });
+    return pc;
+  }
+  function pcWatch(pc, current, onLost) {
+    var lastBytes = 0, lastAt = Date.now(), born = Date.now();
+    var iv = setInterval(function () {
+      if (!current()) { clearInterval(iv); return; }
+      pc.getStats().then(function (r) {
+        var bytes = 0;
+        r.forEach(function (st) { if (st.type === 'inbound-rtp' && (st.kind === 'audio' || st.mediaType === 'audio')) bytes += st.bytesReceived || 0; });
+        var now = Date.now();
+        if (bytes > lastBytes) { lastBytes = bytes; lastAt = now; if (!connected) { setStatus('ok', 'Connected (no internet)', 'Talking over the hotspot'); setConnected(true); } }
+        if (!current()) return;
+        if (connected && now - lastAt > 6000) { clearInterval(iv); onLost('no audio from friend'); }
+        else if (!connected && lastBytes === 0 && now - born > 15000) { clearInterval(iv); onLost('could not link audio'); }
+      }).catch(function () {});
+    }, 1500);
+  }
+  function offlineHost() {
+    var ips = AndroidBridge.offlineServe();
+    if (/^err:/.test(ips)) { setStatus('bad', 'Could not start hotspot link', ips); return; }
+    $('who').textContent = 'Hotspot phone';
+    setStatus('wait', 'Waiting for your friend…', 'Your IP: ' + (ips || 'turn on your hotspot'));
+    clearInterval(off.timer);
+    off.timer = setInterval(function () {
+      if (!running) return;
+      var m = AndroidBridge.offlinePoll();
+      if (!m) return;
+      var i = m.indexOf('\n'), id = m.slice(0, i), sdp = m.slice(i + 1);
+      log('friend found on hotspot');
+      var pc = offNewPc();
+      if (connected) setConnected(false);
+      pc.setRemoteDescription({ type: 'offer', sdp: sdp })
+        .then(function () { return pc.createAnswer(); })
+        .then(function (a) { return pc.setLocalDescription({ type: 'answer', sdp: sdpTransform(a.sdp) }); })
+        .then(function () { return waitIce(pc); })
+        .then(function () { AndroidBridge.offlineAnswer(id, pc.localDescription.sdp); })
+        .catch(function (e) { log('answer failed: ' + e.message); });
+    }, 1000);
+  }
+  function offlineJoin() {
+    if (!running || mode !== 'join') return;
+    clearInterval(off.timer);
+    var ipBox = ($('offIp').value || '').trim();
+    AndroidBridge.offlineSetHost(ipBox);
+    $('who').textContent = 'Joined hotspot';
+    var host = AndroidBridge.offlineHostIp();
+    if (!host) { setStatus('wait', 'Join your friend\'s hotspot', 'Connect this phone\'s Wi-Fi to the hotspot; retrying'); setTimeout(offlineJoin, 3000); return; }
+    setStatus('wait', 'Linking over hotspot…', 'Hotspot phone ' + host);
+    var pc = offNewPc();
+    var id = Math.random().toString(36).slice(2, 10);
+    off.id = id;
+    pc.createOffer({ offerToReceiveAudio: true })
+      .then(function (o) { return pc.setLocalDescription({ type: 'offer', sdp: sdpTransform(o.sdp) }); })
+      .then(function () { return waitIce(pc); })
+      .then(function () {
+        if (off.pc !== pc || !running) return;
+        var r = AndroidBridge.offlineOffer(id, pc.localDescription.sdp);
+        if (r !== 'ok') {
+          setStatus('wait', 'Hotspot phone not answering', 'Press "I have the hotspot" on the other phone. ' + host);
+          setTimeout(offlineJoin, 3000); return;
+        }
+        var tries = 0;
+        off.timer = setInterval(function () {
+          if (off.pc !== pc || !running) { clearInterval(off.timer); return; }
+          var ans = AndroidBridge.offlineGetAnswer(id);
+          if (ans) {
+            clearInterval(off.timer);
+            pc.setRemoteDescription({ type: 'answer', sdp: ans }).catch(function (e) { log('link failed: ' + e.message); });
+          } else if (++tries > 15) { clearInterval(off.timer); offlineJoin(); }
+        }, 1000);
+      }).catch(function (e) { log('offer failed: ' + e.message); setTimeout(offlineJoin, 3000); });
   }
 
 
@@ -368,6 +473,8 @@
     try { call && call.close(); } catch (e) {}
     try { peer && peer.destroy(); } catch (e) {}
     call = null; peer = null; role = 0;
+    clearInterval(off.timer); if (off.pc) { try { off.pc.close(); } catch (e) {} off.pc = null; }
+    if (isAndroidApp) try { AndroidBridge.offlineStop(); } catch (e) {}
     if (localStream) localStream.getTracks().forEach(function (t) { t.stop(); });
     localStream = null;
     $('remote').srcObject = null;
@@ -379,7 +486,45 @@
   }
 
   /* ---------- UI wiring ---------- */
-  $('join').addEventListener('click', start);
+  $('join').addEventListener('click', function () { start('online'); });
+  if (isAndroidApp) {
+    $('offHost').addEventListener('click', function () { start('host'); });
+    $('offJoin').addEventListener('click', function () { start('join'); });
+  } else {
+    $('offlineBox').classList.add('hidden'); $('offlineWeb').classList.remove('hidden');
+  }
+
+  /* ---------- SOS ---------- */
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  function openUrl(u) { if (isAndroidApp) { try { AndroidBridge.openUrl(u); return; } catch (e) {} } location.href = u; }
+  try { $('sosNums').value = localStorage.getItem('bkic-sos') || ''; } catch (e) {}
+  $('sosNums').addEventListener('change', function () { try { localStorage.setItem('bkic-sos', $('sosNums').value); } catch (e) {} });
+  $('sosOpen').addEventListener('click', function () { $('sos').classList.remove('hidden'); });
+  $('sosClose').addEventListener('click', function () { $('sos').classList.add('hidden'); });
+  $('sosCall').addEventListener('click', function () { openUrl('tel:112'); });
+  $('sosSms').addEventListener('click', function () {
+    var nums = ($('sosNums').value || '').split(/[,;\s]+/).map(function (n) { return n.replace(/[^+0-9]/g, ''); }).filter(function (n) { return n.length >= 5; });
+    try { localStorage.setItem('bkic-sos', $('sosNums').value); } catch (e) {}
+    if (!nums.length) { $('sosInfo').textContent = 'Type at least one emergency number first.'; return; }
+    $('sosInfo').textContent = 'Getting your location…';
+    var sent = false;
+    function send(pos) {
+      if (sent) return; sent = true;
+      var msg = 'SOS! I need help on my bike ride.';
+      if (pos) {
+        var la = pos.coords.latitude.toFixed(6), lo = pos.coords.longitude.toFixed(6);
+        msg += ' My location: https://maps.google.com/?q=' + la + ',' + lo + ' (accuracy about ' + Math.round(pos.coords.accuracy) + ' m)';
+      } else msg += ' (Location not available.)';
+      var body = encodeURIComponent(msg);
+      var url = isIOS ? 'sms:/open?addresses=' + nums.join(',') + '&body=' + body : 'sms:' + nums.join(';') + '?body=' + body;
+      $('sosInfo').textContent = pos ? 'Message ready with your location. Press Send in your messages app.' : 'No location yet; message ready without it. Press Send.';
+      openUrl(url);
+    }
+    if (!navigator.geolocation) return send(null);
+    navigator.geolocation.getCurrentPosition(send, function () {
+      navigator.geolocation.getCurrentPosition(send, function () { send(null); }, { enableHighAccuracy: false, timeout: 5000, maximumAge: 600000 });
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  });
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') start(); });
   $('leave').addEventListener('click', stop);
 

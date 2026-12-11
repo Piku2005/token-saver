@@ -42,11 +42,15 @@
   .bar i { display:block; height:100%; width:0; background:var(--ok); transition:width .08s; }
   .hidden { display:none !important; }
   .note { font-size:13px; color:var(--muted); line-height:1.4; }
+  .h2 { font-size:18px; margin:18px 0 6px; }
+  input.small { font-size:18px; letter-spacing:1px; text-transform:none; margin-top:10px; padding:12px; }
+  .sosbtn { background:#dc2626; font-size:18px; padding:10px 18px; border-radius:14px; }
+  .sos { position:fixed; inset:0; background:#140608; padding:max(16px,env(safe-area-inset-top)) 16px 16px; display:flex; flex-direction:column; gap:12px; z-index:10; overflow:auto; }
   #log { font-size:11px; color:#5d6b7a; max-height:70px; overflow:auto; white-space:pre-wrap; }
 </style>
 </head>
 <body>
-  <div class="row"><h1 class="grow">🏍️ Bike Intercom</h1><span class="sub" id="who"></span></div>
+  <div class="row"><h1 class="grow">🏍️ Bike Intercom</h1><span class="sub" id="who"></span><button id="sosOpen" class="sosbtn">SOS</button></div>
 
   <div id="status" class="status s-bad"><span class="dot"></span><div><div id="statusText">Not connected</div><div class="sub" id="statusSub">Enter the same code on both phones</div></div></div>
 
@@ -56,6 +60,16 @@
     <div style="height:14px"></div>
     <button id="join" class="big">CONNECT</button>
     <p class="note">Both riders open the app, type the same code and press Connect. Use mobile data. Put earphones in before you ride and keep the app open on screen.</p>
+    <div id="offlineBox">
+      <h2 class="h2">No internet? Use a hotspot</h2>
+      <p class="note">One phone turns on its Wi-Fi hotspot, the other phone joins it. Range is only about 30 to 80 metres, so ride close.</p>
+      <div class="row">
+        <button id="offHost" class="sec" style="background:#6d28d9">I have the hotspot</button>
+        <button id="offJoin" class="sec" style="background:#0e7490">I joined the hotspot</button>
+      </div>
+      <input id="offIp" class="small" placeholder="Hotspot phone IP (only if asked)" inputmode="decimal">
+    </div>
+    <p id="offlineWeb" class="note hidden">No-internet hotspot mode works only in the Android app.</p>
   </section>
 
   <section id="live" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
@@ -74,6 +88,16 @@
   </section>
 
   <div id="log"></div>
+
+  <div id="sos" class="sos hidden">
+    <h2 class="h2">🚨 SOS</h2>
+    <label for="sosNums">Emergency numbers (comma separated, saved on this phone)</label>
+    <input id="sosNums" class="small" inputmode="tel" placeholder="+919876543210, +919812345678">
+    <button id="sosSms" class="big" style="background:#dc2626">SEND MY LOCATION BY SMS</button>
+    <button id="sosCall" class="big" style="background:#991b1b">CALL 112</button>
+    <p class="note" id="sosInfo">SMS works without internet. Your phone opens the message ready to send; you press Send.</p>
+    <button id="sosClose" class="sec">Close</button>
+  </div>
 
   <audio id="remote" autoplay playsinline></audio>
   <script src="peerjs.min.js"></script>

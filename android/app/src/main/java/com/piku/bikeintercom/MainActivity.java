@@ -32,12 +32,14 @@ public class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest pendingWebPermission;
     private AudioManager audio;
+    private LocalLink link;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        link = new LocalLink(this);
         setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
@@ -51,6 +53,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setGeolocationEnabled(true);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -61,11 +64,18 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
-                return !"appassets.androidplatform.net".equals(u.getHost());
+                if ("appassets.androidplatform.net".equals(u.getHost())) return false;
+                openExternal(u.toString());
+                return true;
             }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+                callback.invoke(origin, true, false);
+            }
+
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
@@ -93,6 +103,8 @@ public class MainActivity extends Activity {
     private void askPermissions() {
         List<String> need = new ArrayList<>();
         need.add(Manifest.permission.RECORD_AUDIO);
+        need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
         if (Build.VERSION.SDK_INT >= 31) need.add(Manifest.permission.BLUETOOTH_CONNECT);
         List<String> missing = new ArrayList<>();
@@ -151,7 +163,57 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    private void openExternal(String url) {
+        try {
+            Uri u = Uri.parse(url);
+            String sch = u.getScheme() == null ? "" : u.getScheme();
+            Intent i;
+            if ("tel".equals(sch)) i = new Intent(Intent.ACTION_DIAL, u);
+            else if ("sms".equals(sch) || "smsto".equals(sch)) {
+                String ssp = u.getEncodedSchemeSpecificPart();
+                String nums = ssp, body = null;
+                int q = ssp.indexOf('?');
+                if (q >= 0) {
+                    nums = ssp.substring(0, q);
+                    String qs = ssp.substring(q + 1);
+                    for (String kv : qs.split("&")) if (kv.startsWith("body=")) body = Uri.decode(kv.substring(5));
+                }
+                i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.decode(nums)));
+                if (body != null) i.putExtra("sms_body", body);
+            } else i = new Intent(Intent.ACTION_VIEW, u);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception ignored) { }
+    }
+
     private class Bridge {
+        @JavascriptInterface
+        public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
+
+        @JavascriptInterface
+        public String offlineServe() { return link.serve(); }
+
+        @JavascriptInterface
+        public String offlinePoll() { return link.poll(); }
+
+        @JavascriptInterface
+        public void offlineAnswer(String id, String sdp) { link.answer(id, sdp); }
+
+        @JavascriptInterface
+        public String offlineHostIp() { return link.hostIp(); }
+
+        @JavascriptInterface
+        public void offlineSetHost(String ip) { link.setHost(ip); }
+
+        @JavascriptInterface
+        public String offlineOffer(String id, String sdp) { return link.sendOffer(id, sdp); }
+
+        @JavascriptInterface
+        public String offlineGetAnswer(String id) { return link.getAnswer(id); }
+
+        @JavascriptInterface
+        public void offlineStop() { link.stop(); }
+
         @JavascriptInterface
         public void started() {
             runOnUiThread(() -> {
@@ -192,6 +254,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         stopService(new Intent(this, IntercomService.class));
         releaseAudio();
+        link.stop();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }
