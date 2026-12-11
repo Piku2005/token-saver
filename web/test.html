@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Intercom self-test</title>
+<style>body{margin:0;display:flex;gap:4px;background:#000}iframe{flex:1;height:100vh;border:0}</style></head>
+<body><iframe id="a" allow="microphone;autoplay"></iframe><iframe id="b" allow="microphone;autoplay"></iframe>
+<script>
+var code='T'+Math.random().toString(36).slice(2,7).toUpperCase();
+['a','b'].forEach(function(id,i){var f=document.getElementById(id);f.src='index.html?test=1';
+f.onload=function(){setTimeout(function(){var w=f.contentWindow;w.document.getElementById('code').value=code;w.__intercom.start();},i*1500);};});
+</script></body></html>

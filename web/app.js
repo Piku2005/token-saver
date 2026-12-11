@@ -289,21 +289,29 @@
     navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       video: false
-    }).then(function (s) {
-      localStream = s;
-      running = true;
-      $('setup').classList.add('hidden');
-      $('live').classList.remove('hidden');
-      applyMic();
-      meter(s, 'mMe');
-      keepAwake();
-      if (isAndroidApp) try { AndroidBridge.started(); } catch (e) {}
-      becomeHost();
-      scheduleLoop();
-    }).catch(function (e) {
+    }).then(gotStream).catch(function (e) {
+      if (/[?&]test=1/.test(location.search)) { // test mode only: a tone instead of a mic
+        var a = getAC(), o = a.createOscillator(), d = a.createMediaStreamDestination();
+        o.frequency.value = 300 + Math.random() * 400; o.connect(d); o.start();
+        return gotStream(d.stream);
+      }
       setStatus('bad', 'Microphone blocked', 'Allow the microphone and try again (' + e.name + ')');
     });
   }
+
+  function gotStream(s) {
+    localStream = s;
+    running = true;
+    $('setup').classList.add('hidden');
+    $('live').classList.remove('hidden');
+    applyMic();
+    meter(s, 'mMe');
+    keepAwake();
+    if (isAndroidApp) try { AndroidBridge.started(); } catch (e) {}
+    becomeHost();
+    scheduleLoop();
+  }
+
 
   function stop() {
     running = false; connected = false;
