@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bike Intercom">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Bike Intercom</title>
+<style>
+  :root { --bg:#0b0f14; --card:#151c25; --fg:#f2f5f8; --muted:#8a97a6; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --acc:#3b82f6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,Roboto,sans-serif; }
+  body { display:flex; flex-direction:column; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); gap:14px; user-select:none; -webkit-user-select:none; }
+  h1 { margin:0; font-size:22px; letter-spacing:.5px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .grow { flex:1; }
+  .status { border-radius:16px; padding:14px 16px; background:var(--card); font-size:20px; font-weight:700; display:flex; align-items:center; gap:12px; }
+  .dot { width:22px; height:22px; border-radius:50%; background:var(--muted); flex:none; }
+  .s-ok .dot { background:var(--ok); box-shadow:0 0 16px var(--ok); }
+  .s-wait .dot { background:var(--warn); animation:pulse 1s infinite; }
+  .s-bad .dot { background:var(--bad); }
+  @keyframes pulse { 50% { opacity:.3 } }
+  .sub { font-size:14px; color:var(--muted); font-weight:500; }
+  label { font-size:14px; color:var(--muted); }
+  input { width:100%; font-size:28px; padding:14px; border-radius:14px; border:2px solid #2a3542; background:#0f151c; color:var(--fg); text-transform:uppercase; letter-spacing:3px; text-align:center; }
+  button { font:inherit; border:0; border-radius:20px; color:#fff; font-weight:800; cursor:pointer; touch-action:manipulation; }
+  .big { width:100%; font-size:30px; padding:26px; background:var(--acc); }
+  .talk { flex:1; min-height:220px; font-size:44px; background:var(--ok); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; transition:background .15s; }
+  .talk.muted { background:var(--bad); }
+  .talk small { font-size:18px; font-weight:600; opacity:.9; }
+  .sec { font-size:18px; padding:18px 10px; background:#253041; flex:1; }
+  .sec.on { background:#4b5d75; outline:3px solid var(--acc); }
+  .meters { display:flex; gap:10px; }
+  .meter { flex:1; background:var(--card); border-radius:12px; padding:8px 10px; font-size:13px; color:var(--muted); }
+  .bar { height:10px; background:#0f151c; border-radius:6px; overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; width:0; background:var(--ok); transition:width .08s; }
+  .hidden { display:none !important; }
+  .note { font-size:13px; color:var(--muted); line-height:1.4; }
+  #log { font-size:11px; color:#5d6b7a; max-height:70px; overflow:auto; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+  <div class="row"><h1 class="grow">🏍️ Bike Intercom</h1><span class="sub" id="who"></span></div>
+
+  <div id="status" class="status s-bad"><span class="dot"></span><div><div id="statusText">Not connected</div><div class="sub" id="statusSub">Enter the same code on both phones</div></div></div>
+
+  <section id="setup">
+    <label for="code">Trip code (same on both phones)</label>
+    <input id="code" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="e.g. KHAJJIAR">
+    <div style="height:14px"></div>
+    <button id="join" class="big">CONNECT</button>
+    <p class="note">Both riders open the app, type the same code and press Connect. Use mobile data. Put earphones in before you ride and keep the app open on screen.</p>
+  </section>
+
+  <section id="live" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
+    <div class="meters">
+      <div class="meter">You<div class="bar"><i id="mMe"></i></div></div>
+      <div class="meter">Friend<div class="bar"><i id="mThem"></i></div></div>
+    </div>
+    <button id="talk" class="talk"><span id="talkLabel">MIC ON</span><small id="talkHint">Tap to mute</small></button>
+    <div class="row">
+      <button id="modeBtn" class="sec">Mode: Open mic</button>
+      <button id="spkBtn" class="sec">Speaker: off</button>
+    </div>
+    <div class="row">
+      <button id="leave" class="sec" style="background:#3a1f24">Disconnect</button>
+    </div>
+  </section>
+
+  <div id="log"></div>
+
+  <audio id="remote" autoplay playsinline></audio>
+  <script src="peerjs.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
