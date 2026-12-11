@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relay check</title></head><body style="font:16px monospace;background:#111;color:#eee;padding:16px"><h3>Relay check</h3><pre id="o"></pre>
+<script>
+var servers=[
+ ['freeturn udp',{urls:'turn:freeturn.net:3478',username:'free',credential:'free'}],
+ ['freeturn tcp',{urls:'turn:freeturn.net:3478?transport=tcp',username:'free',credential:'free'}],
+ ['freeturn tls',{urls:'turns:freeturn.net:5349',username:'free',credential:'free'}],
+ ['freestun udp',{urls:'turn:freestun.net:3478',username:'free',credential:'free'}],
+ ['openrelay 80',{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'}],
+ ['openrelay 443tcp',{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}],
+ ['google stun',{urls:'stun:stun.l.google.com:19302'}]];
+var o=document.getElementById('o');
+servers.forEach(function(s){
+ var pc=new RTCPeerConnection({iceServers:[s[1]],iceTransportPolicy:s[0].indexOf('stun')>=0?'all':'relay'});
+ var got=false;pc.createDataChannel('x');
+ pc.onicecandidate=function(e){if(e.candidate&&/typ (relay|srflx)/.test(e.candidate.candidate)&&!got){got=true;o.textContent+=s[0]+': OK '+(e.candidate.candidate.match(/typ \w+/)[0])+'\n';}};
+ pc.createOffer().then(function(d){return pc.setLocalDescription(d)});
+ setTimeout(function(){if(!got)o.textContent+=s[0]+': no answer\n';},12000);
+});
+</script></body></html>

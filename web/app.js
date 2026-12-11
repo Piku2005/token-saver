@@ -7,6 +7,9 @@
   var ICE = [
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
     { urls: 'stun:global.stun.twilio.com:3478' },
+    // free public relays (no account) for networks that block direct phone-to-phone links (CGNAT)
+    { urls: ['turn:freeturn.net:3478', 'turn:freeturn.net:3478?transport=tcp', 'turns:freeturn.net:5349'], username: 'free', credential: 'free' },
+    { urls: ['turn:freestun.net:3478', 'turn:freestun.net:3478?transport=tcp'], username: 'free', credential: 'free' },
     { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'],
       username: 'openrelayproject', credential: 'openrelayproject' }
   ];
@@ -86,9 +89,9 @@
     if (!m) return sdp;
     var pt = m[1];
     var re = new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)');
-    var extra = 'useinbandfec=1;usedtx=0;stereo=0;maxaveragebitrate=24000';
+    var extra = 'useinbandfec=1;usedtx=1;stereo=0;sprop-stereo=0;maxaveragebitrate=16000;maxplaybackrate=16000;sprop-maxcapturerate=16000;ptime=40';
     if (re.test(sdp)) return sdp.replace(re, function (all, p) {
-      p = p.split(';').filter(function (x) { return !/^(useinbandfec|usedtx|stereo|maxaveragebitrate)=/.test(x); }).join(';');
+      p = p.split(';').filter(function (x) { return !/^(useinbandfec|usedtx|stereo|sprop-stereo|maxaveragebitrate|maxplaybackrate|sprop-maxcapturerate|ptime)=/.test(x); }).join(';');
       return 'a=fmtp:' + pt + ' ' + (p ? p + ';' : '') + extra;
     });
     return sdp.replace('a=rtpmap:' + pt + ' opus/48000/2', 'a=rtpmap:' + pt + ' opus/48000/2\r\na=fmtp:' + pt + ' ' + extra);
@@ -188,7 +191,7 @@
         call = null;
         if (failCount >= 3) { failCount = 0; becomeHost(); } else placeCall();
       }
-    }, 15000);
+    }, 10000);
   }
 
   function scheduleLoop() {
@@ -198,7 +201,7 @@
       if (role === 2 && !connected && !call) placeCall();
       if (peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
       if (peer && peer.destroyed && !connected) becomeHost();
-    }, 4000);
+    }, 3000);
   }
 
   function onIncoming(c) {
@@ -221,7 +224,7 @@
     c.on('close', function () { if (call === c) lost('call closed'); });
     c.on('error', function (e) { if (call === c) lost('call error ' + (e && e.type)); });
     var pc = c.peerConnection;
-    if (pc) watchdog(c, pc);
+    if (pc) { watchdog(c, pc); setTimeout(function () { capBitrate(pc); }, 1500); }
     if (pc) {
       var watch = function () {
         var st = pc.iceConnectionState;
@@ -237,9 +240,9 @@
               try { pc.restartIce && pc.restartIce(); } catch (e) {}
               discTimer = setTimeout(function () {
                 if (call === c && pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') lost('signal dropped');
-              }, 8000);
+              }, 5000);
             }
-          }, 6000);
+          }, 3000);
         } else if (st === 'failed' || st === 'closed') {
           lost('link ' + st);
         }
@@ -247,6 +250,31 @@
       pc.addEventListener('iceconnectionstatechange', watch);
     }
   }
+
+  function capBitrate(pc) {
+    try {
+      pc.getSenders().forEach(function (snd) {
+        if (!snd.track || snd.track.kind !== 'audio' || !snd.getParameters) return;
+        var prm = snd.getParameters();
+        if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+        prm.encodings[0].maxBitrate = 16000;
+        prm.encodings[0].priority = 'high';
+        prm.encodings[0].networkPriority = 'high';
+        snd.setParameters(prm).catch(function () {});
+      });
+    } catch (e) {}
+  }
+
+  /* when the phone switches network (tower change, 4G to 3G), refresh the link at once */
+  function onNetChange() {
+    if (!running) return;
+    log('network changed');
+    if (peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+    if (call && call.peerConnection && call.peerConnection.restartIce) { try { call.peerConnection.restartIce(); } catch (e) {} }
+    if (!call && role === 2) setTimeout(placeCall, 500);
+  }
+  window.addEventListener('online', onNetChange);
+  if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', onNetChange);
 
   /* audio watchdog: if no audio packets arrive for a while, the link is dead */
   function watchdog(c, pc) {
@@ -262,8 +290,8 @@
           if (!connected && $('remote').srcObject) setConnected(true);
         }
         if (call !== c) return;
-        if (connected && now - lastAt > 12000) { clearInterval(iv); lost('no audio from friend'); }
-        else if (!connected && lastBytes === 0 && now - born > 25000) { clearInterval(iv); lost('could not link audio'); }
+        if (connected && now - lastAt > 8000) { clearInterval(iv); lost('no audio from friend'); }
+        else if (!connected && lastBytes === 0 && now - born > 15000) { clearInterval(iv); lost('could not link audio'); }
       }).catch(function () {});
     }, 2000);
   }
@@ -308,7 +336,7 @@
       return;
     }
     navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: { ideal: 16000 } },
       video: false
     }).then(gotStream).catch(function (e) {
       if (/[?&]test=1/.test(location.search)) { // test mode only: a tone instead of a mic
