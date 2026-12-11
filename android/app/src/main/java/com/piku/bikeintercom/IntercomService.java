@@ -46,8 +46,18 @@ public class IntercomService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         Notification n = build(this, "Waiting for your friend…");
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-            else startForeground(ID, n);
+            if (Build.VERSION.SDK_INT >= 29) {
+                int type = 0;
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+                try {
+                    startForeground(ID, n, type == 0 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : type);
+                } catch (Exception e) {
+                    startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+                }
+            } else startForeground(ID, n);
         } catch (Exception e) {
             stopSelf();
             return START_NOT_STICKY;

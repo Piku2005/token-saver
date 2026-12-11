@@ -195,6 +195,8 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    private boolean intercomOn;
+
     private class Bridge {
         @JavascriptInterface
         public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
@@ -232,11 +234,22 @@ public class MainActivity extends Activity {
             final Object lock = new Object();
             runOnUiThread(() -> { synchronized (lock) { r[0] = Tracker.get(MainActivity.this).start(num, minutes); lock.notifyAll(); } });
             synchronized (lock) { try { if (r[0].isEmpty()) lock.wait(3000); } catch (InterruptedException ignored) {} }
+            if (r[0].isEmpty() || r[0].equals("ok")) runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(MainActivity.this, IntercomService.class);
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+                } catch (Exception ignored) { }
+            });
             return r[0].isEmpty() ? "ok" : r[0];
         }
 
         @JavascriptInterface
-        public void trackStop() { runOnUiThread(() -> Tracker.get(MainActivity.this).stop()); }
+        public void trackStop() {
+            runOnUiThread(() -> {
+                Tracker.get(MainActivity.this).stop();
+                if (!intercomOn) stopService(new Intent(MainActivity.this, IntercomService.class));
+            });
+        }
 
         @JavascriptInterface
         public String trackState() { return Tracker.get(MainActivity.this).stateJson(); }
@@ -252,6 +265,9 @@ public class MainActivity extends Activity {
             if (needPerms(Manifest.permission.SEND_SMS)) return "perm";
             return Tracker.get(MainActivity.this).sendNow();
         }
+
+        @JavascriptInterface
+        public void trackAlertKm(double km) { Tracker.get(MainActivity.this).setAlertKm(km); }
 
         @JavascriptInterface
         public void trackReset() { Tracker.get(MainActivity.this).resetTrip(); }
@@ -295,6 +311,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void started() {
             runOnUiThread(() -> {
+                intercomOn = true;
                 routeAudio(false);
                 try {
                     Intent i = new Intent(MainActivity.this, IntercomService.class);
@@ -306,7 +323,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopped() {
             runOnUiThread(() -> {
-                stopService(new Intent(MainActivity.this, IntercomService.class));
+                intercomOn = false;
+                if (!Tracker.get(MainActivity.this).running)
+                    stopService(new Intent(MainActivity.this, IntercomService.class));
                 releaseAudio();
             });
         }

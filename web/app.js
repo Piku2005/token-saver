@@ -536,7 +536,6 @@
   }, 2000);
 
   // tracker
-  var lastSpokenGot = 0, lastSpokenAt = 0;
   try { $('trkMin').value = localStorage.getItem('bkic-trkmin') || '5'; } catch (e) {}
   function trkPoll() {
     if (!isAndroidApp) return;
@@ -553,11 +552,7 @@
       if (e.minutesBehind) bits.push('you reach their spot in about ' + Math.round(e.minutesBehind) + ' min');
       if (e.stale) bits.unshift('OLD, no message for over 20 min');
       $('gapSub').textContent = bits.join(' · ');
-      var now = Date.now();
-      if (st.running && st.voice && (st.p.got !== lastSpokenGot || now - lastSpokenAt > 3 * 60000)) {
-        lastSpokenGot = st.p.got; lastSpokenAt = now;
-        AndroidBridge.speak(BKTrack.sayGap(e));
-      }
+      if (st.alerting) $('gapSub').textContent = 'STOP ALERT: gap over ' + st.alertKm + ' km · ' + $('gapSub').textContent;
     } else {
       $('gapBig').textContent = 'No message from your friend yet';
       $('gapSub').textContent = '';
@@ -586,6 +581,8 @@
       var st = JSON.parse(AndroidBridge.trackState());
       AndroidBridge.trackVoice(!st.voice); trkPoll();
     });
+    try { $('alertKm').value = String(JSON.parse(AndroidBridge.trackState()).alertKm || 3); } catch (e) {}
+    $('alertKm').addEventListener('change', function () { AndroidBridge.trackAlertKm(parseFloat($('alertKm').value) || 3); });
     $('trkReset').addEventListener('click', function () {
       if (confirm('Reset trip distance to 0? Do this on both phones at the same spot.')) { AndroidBridge.trackReset(); trkPoll(); }
     });

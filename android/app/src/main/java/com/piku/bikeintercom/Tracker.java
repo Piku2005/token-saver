@@ -40,6 +40,9 @@ public final class Tracker {
     String partner = "";
     int minutes = 5;
     boolean voice = true;
+    double alertKm = 3;
+    boolean alerting;
+    long lastAlertAt, lastSaidGot;
     int sentCount, failCount;
     long lastSentAt;
     String lastErr = "";
@@ -60,6 +63,7 @@ public final class Tracker {
         partner = sp.getString("partner", "");
         minutes = sp.getInt("minutes", 5);
         voice = sp.getBoolean("voice", true);
+        alertKm = sp.getFloat("alertKm", 3f);
         odoM = sp.getFloat("odoM", 0f);
         pLat = sp.getFloat("pLat", 0f); pLon = sp.getFloat("pLon", 0f);
         pKmh = sp.getFloat("pKmh", 0f); pAvgKmh = sp.getFloat("pAvg", 0f);
@@ -86,12 +90,16 @@ public final class Tracker {
         initTts();
         h.removeCallbacks(tick);
         h.postDelayed(tick, 20000); // first report once GPS has a fix
+        h.removeCallbacks(alertTick);
+        h.postDelayed(alertTick, 30000);
         return "ok";
     }
 
     synchronized void stop() {
         running = false;
         h.removeCallbacks(tick);
+        h.removeCallbacks(alertTick);
+        alerting = false;
         try {
             ((LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE)).removeUpdates(gps);
         } catch (Exception ignored) {}
@@ -101,6 +109,58 @@ public final class Tracker {
     synchronized void resetTrip() {
         odoM = 0; lastGood = null; hist.clear();
         saveOdo();
+    }
+
+    synchronized void setAlertKm(double km) {
+        alertKm = Math.max(0.5, Math.min(50, km));
+        sp.edit().putFloat("alertKm", (float) alertKm).apply();
+    }
+
+    private final Runnable alertTick = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            checkGap(false);
+            h.postDelayed(this, 20000);
+        }
+    };
+
+    /** Same formula as web/track.js estimate(): friend's trip km moved on by their speed, minus mine. */
+    synchronized double[] gapKm() {
+        if (pGotAt == 0) return null;
+        long now = System.currentTimeMillis();
+        double ageS = Math.max(0, (now - (pTime > 0 ? pTime : pGotAt)) / 1000.0);
+        double speed = pAvgKmh > 0 ? pAvgKmh : pKmh;
+        double friend = pOdoKm + speed * Math.min(ageS, 1800) / 3600;
+        return new double[]{friend - odoM / 1000, ageS};
+    }
+
+    static String km(double k) {
+        k = Math.abs(k);
+        if (k < 1) return (Math.round(k * 1000 / 50) * 50) + " metres";
+        return String.format(Locale.US, "%.1f kilometres", k);
+    }
+
+    /** Speaks the stop alert while the gap is over the limit, and "gap closed" once. */
+    synchronized void checkGap(boolean fresh) {
+        double[] g = gapKm();
+        if (g == null) return;
+        double gap = g[0];
+        String about = g[1] > 90 ? "about " : "";
+        long now = System.currentTimeMillis();
+        if (Math.abs(gap) >= alertKm) {
+            if (!alerting || fresh || now - lastAlertAt >= 60000) {
+                alerting = true;
+                lastAlertAt = now;
+                if (gap < 0) sayAlways("Please stop. Your friend is " + about + km(gap) + " behind you.");
+                else sayAlways("Your friend is " + about + km(gap) + " ahead of you. They have been asked to stop.");
+            }
+        } else if (alerting && Math.abs(gap) < alertKm - 0.3) {
+            alerting = false;
+            sayAlways("Gap closed. Your friend is " + about + km(gap) + (gap >= 0 ? " ahead." : " behind."));
+        } else if (fresh && voice && !alerting) {
+            speak(Math.abs(gap) < 0.05 ? "Your friend is right with you." :
+                    "Friend " + about + km(gap) + (gap > 0 ? " ahead." : " behind."));
+        }
     }
 
     synchronized void setVoice(boolean on) {
@@ -218,6 +278,7 @@ public final class Tracker {
                     .putFloat("pKmh", (float) pKmh).putFloat("pAvg", (float) pAvgKmh)
                     .putFloat("pHead", (float) pHead).putFloat("pOdo", (float) pOdoKm)
                     .putLong("pTime", pTime).putFloat("pAcc", (float) pAcc).putLong("pGot", pGotAt).apply();
+            if (running) h.post(() -> checkGap(true));
         } catch (Exception ignored) {}
     }
 
@@ -238,6 +299,7 @@ public final class Tracker {
         s.append(",\"partner\":\"").append(partner).append('"');
         s.append(",\"minutes\":").append(minutes);
         s.append(",\"voice\":").append(voice);
+        s.append(",\"alertKm\":").append(alertKm).append(",\"alerting\":").append(alerting);
         s.append(",\"sent\":").append(sentCount).append(",\"failed\":").append(failCount);
         s.append(",\"lastSentAt\":").append(lastSentAt);
         s.append(",\"err\":\"").append(lastErr.replace("\"", "'")).append('"');
@@ -268,6 +330,13 @@ public final class Tracker {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             }
         });
+    }
+
+    /** Safety alert: spoken even when the normal voice readout is off. */
+    void sayAlways(String text) {
+        initTts();
+        if (ttsReady) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bkic-alert");
+        else h.postDelayed(() -> { if (ttsReady) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bkic-alert"); }, 1500);
     }
 
     void speak(String text) {
