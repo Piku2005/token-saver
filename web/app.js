@@ -639,11 +639,10 @@
     $('spkBtn').addEventListener('click', function () {
       speaker = !speaker;
       try { AndroidBridge.setSpeaker(speaker); } catch (e) {}
-      $('spkBtn').textContent = 'Speaker: ' + (speaker ? 'on' : 'off');
       $('spkBtn').classList.toggle('on', speaker);
     });
   } else {
-    $('spkBtn').classList.add('hidden');
+    $('spkBtn').parentNode.classList.add('hidden');
   }
 
   window.addEventListener('pagehide', function () { try { peer && peer.destroy(); } catch (e) {} });
